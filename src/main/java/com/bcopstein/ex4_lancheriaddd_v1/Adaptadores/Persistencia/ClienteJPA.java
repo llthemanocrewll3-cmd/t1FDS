@@ -1,11 +1,8 @@
 package com.bcopstein.ex4_lancheriaddd_v1.Adaptadores.Persistencia;
 
-import java.util.List;
-
 import org.springframework.stereotype.Repository;
 
 import com.bcopstein.ex4_lancheriaddd_v1.Dominio.Entidades.Cliente;
-import com.bcopstein.ex4_lancheriaddd_v1.Dominio.Entidades.Pedido;
 import com.bcopstein.ex4_lancheriaddd_v1.Dominio.Persistencia.IClienteRepository;
 
 @Repository
@@ -22,7 +19,7 @@ public class ClienteJPA implements IClienteRepository {
             return null;
         }
 
-        return new Cliente(cli.getCpf(), cli.getNome(), cli.getCelular(), cli.getEndereco(), cli.getEmail());
+        return new Cliente(cli.getCpf(), cli.getNome(), cli.getCelular(), cli.getEndereco(), cli.getEmail(), cli.getSenha());
     }
 
     public ClienteBD clienteParaClienteBD(Cliente cli) {
@@ -35,7 +32,8 @@ public class ClienteJPA implements IClienteRepository {
             cli.getNome(),
             cli.getCelular(),
             cli.getEndereco(),
-            cli.getEmail()
+            cli.getEmail(),
+            cli.getSenha()
         );
     }
 
@@ -53,5 +51,20 @@ public class ClienteJPA implements IClienteRepository {
         return clienteBDparaCliente(clienteBD);
     }
 
+    @Override
+    public Cliente clientePorEmail(String email) {
+        ClienteBD clienteBD = repository.findByEmail(email).orElse(null);
 
+        return clienteBDparaCliente(clienteBD);
+    }
+
+    @Override
+    public boolean existePorCPF(String cpf) {
+        return repository.existsById(cpf);
+    }
+
+    @Override
+    public boolean existePorEmail(String email) {
+        return repository.existsByEmail(email);
+    }
 }

@@ -81,7 +81,7 @@ public class PoliticaDescontoService {
     public List<String> retornaTodosDescontos() {
         // Retorna a lista de descrições dos descontos
         List<String> retorno = new LinkedList<>(PoliticaDescontoFactory.getInstance().getDescontos());
-        retorno.addFirst("Id selecionado: " + getPoliticaSelecionadaId());
+        retorno.add(0, "Id selecionado: " + getPoliticaSelecionadaId());
         return retorno;
     }
 
