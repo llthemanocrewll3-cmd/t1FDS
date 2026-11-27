@@ -23,7 +23,7 @@ public class EntregaService implements IEntregaService{
     // Pedidos que estao prontos entram na fila para entrega
     private Queue<Pedido> prontosParaEntrega;
 
-    // Pode carregar ate 6 pedidos simultaneamente para transporet
+    // Pode carregar ate 6 pedidos simultaneamente para transporte
     private List<Pedido> emTransporte;
 
     private ScheduledExecutorService scheduler;
@@ -83,7 +83,7 @@ public class EntregaService implements IEntregaService{
         historicoEstadosPedidoService.salvar(new EstadosPedido(pedido.getId(), pedido.getStatus(), LocalDateTime.now()));
     }
 
-    // Para cada pedido, coloca como entregue depois do scheduler
+    // Para cada pedido, coloca como entregue depois de terminar o scheduler
     // Continua fluxo enquanto ainda chegarem pedidos prontos
     private synchronized void finalizaViagem(){
         for (Pedido p : emTransporte){

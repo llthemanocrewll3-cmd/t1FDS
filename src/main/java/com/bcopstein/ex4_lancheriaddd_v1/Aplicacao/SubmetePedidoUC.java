@@ -1,11 +1,13 @@
 package com.bcopstein.ex4_lancheriaddd_v1.Aplicacao;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
 import com.bcopstein.ex4_lancheriaddd_v1.Adaptadores.Apresentacao.PedidoController;
 import com.bcopstein.ex4_lancheriaddd_v1.Dominio.Entidades.Cliente;
+import com.bcopstein.ex4_lancheriaddd_v1.Dominio.Entidades.EstadosPedido;
 import com.bcopstein.ex4_lancheriaddd_v1.Dominio.Entidades.Ingrediente;
 import com.bcopstein.ex4_lancheriaddd_v1.Dominio.Entidades.ItemPedido;
 import com.bcopstein.ex4_lancheriaddd_v1.Dominio.Entidades.Pedido;
@@ -14,6 +16,7 @@ import com.bcopstein.ex4_lancheriaddd_v1.Dominio.Entidades.Produto;
 import com.bcopstein.ex4_lancheriaddd_v1.Dominio.Persistencia.IClienteRepository;
 import com.bcopstein.ex4_lancheriaddd_v1.Dominio.Persistencia.IProdutoRepository;
 import com.bcopstein.ex4_lancheriaddd_v1.Dominio.Servicos.EstoqueService;
+import com.bcopstein.ex4_lancheriaddd_v1.Dominio.Servicos.HistoricoEstadosPedidoService;
 import com.bcopstein.ex4_lancheriaddd_v1.Dominio.Servicos.PedidoService;
 import com.bcopstein.ex4_lancheriaddd_v1.Dominio.Servicos.ImpostoService.ImpostoService;
 import com.bcopstein.ex4_lancheriaddd_v1.Dominio.Servicos.PoliticaDescontoService.IPoliticaDesconto;
@@ -27,16 +30,19 @@ public class SubmetePedidoUC {
     private IClienteRepository clienteRepository;
     private IProdutoRepository produtoRepository;
     private ImpostoService impostoService;
+    private HistoricoEstadosPedidoService historicoEstadosPedidoService;
 
     public SubmetePedidoUC(EstoqueService estoqueService, PoliticaDescontoService politicaDescontoService,
             PedidoService pedidoService, IClienteRepository clienteRepository,
-            IProdutoRepository produtoRepository) {
+            IProdutoRepository produtoRepository,
+            HistoricoEstadosPedidoService historicoEstadosPedidoService) {
         this.estoqueService = estoqueService;
         this.politicaDescontoService = politicaDescontoService;
         this.pedidoService = pedidoService;
         this.clienteRepository = clienteRepository;
         this.produtoRepository = produtoRepository;
         this.impostoService = impostoService;
+        this.historicoEstadosPedidoService = historicoEstadosPedidoService;
     }
 
     //retorna itens faltantes no estoque e sua quantidade
@@ -71,7 +77,20 @@ public class SubmetePedidoUC {
             }
         }
 
+        // Modificacao: apos criar pedido, pedidoService adiciona o pedido e forma o ID para que o historico
+        // salve esse historico sem causar erro 404 pelo ID nao encontrado
         Pedido pedido = new Pedido(cliente, null, itensPedido, Status.NOVO, 0.0, 0.0, 0.0, 0.0);
+
+        /*
+        PedidoBD (espelho do pedido) foi salvo no banco. O adiciona pedido usa o salvar do
+        repository, e ambos retornam o id gerado pelo banco pois ele é responsável pela geração
+        do ID
+        */
+
+        long id = pedidoService.adicionaPedido(pedido);
+        pedido.setId(id);
+
+        historicoEstadosPedidoService.salvar(new EstadosPedido(pedido.getId(), pedido.getStatus(), LocalDateTime.now()));
 
         //O verificaDisponibilidade em vez de false ele retorna o que faltou por distinção: lista vazia significa que nada faltou
         List<Long> ingredientesFaltantes = itensPedido.isEmpty()
@@ -81,6 +100,7 @@ public class SubmetePedidoUC {
         if (!produtosInexistentes.isEmpty() || !ingredientesFaltantes.isEmpty()) {
             pedido.setStatus(Status.NEGADO);
             pedidoService.adicionaPedido(pedido);
+            historicoEstadosPedidoService.salvar(new EstadosPedido(pedido.getId(), pedido.getStatus(), LocalDateTime.now()));
 
             List<ItemFaltanteDTO> listaFaltantes = pedidoService.calcularItensFaltantes(itensPedido);
 
@@ -102,15 +122,9 @@ public class SubmetePedidoUC {
         pedidoService.calculaCustoFinal(cliente, pedido);
 
         pedido.setStatus(Status.APROVADO);
+        pedidoService.adicionaPedido(pedido);
+        historicoEstadosPedidoService.salvar(new EstadosPedido(pedido.getId(), pedido.getStatus(), LocalDateTime.now()));
 
-        /*
-        PedidoBD (espelho do pedido) foi salvo no banco. O adiciona pedido usa o salvar do
-        repository, e ambos retornam o id gerado pelo banco pois ele é responsável pela geração
-        do ID
-        */
-        long id = pedidoService.adicionaPedido(pedido);
-
-        pedido.setId(id);
         return new SubmetePedidoResponse(
             pedido,
             List.of(),
